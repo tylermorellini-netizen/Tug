@@ -1,0 +1,159 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+<title>Chat Tug of War</title>
+<meta name="claude:search" content="A tug-of-war party game for live streams. Viewers type red or blue to pull the rope, with a built-in fake chat for testing. Also a chat team battle game.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@600;800&display=swap">
+<style>
+/* portrait stream stage: title, score, outback arena, balance bar, chat, controls */
+:root{--bg:#140c2e;--panel:#ffffff14;--fg:#fff8ec;--red:#ff4d6d;--blue:#3cc3ff;--rope:#f2c178;--gold:#ffd23f;color-scheme:dark}
+body{background:radial-gradient(120% 60% at 50% 0,#4b2a7a,var(--bg) 70%) var(--bg);color:var(--fg);font-family:Nunito,system-ui,sans-serif;min-height:100vh}
+main{max-width:420px;margin:0 auto;padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:12px}
+h1{font:30px/1.1 Bungee,Impact,sans-serif;text-align:center;margin:0;color:var(--gold);text-shadow:0 4px 0 #b3541e,0 0 24px #ffd23f66}
+.hint{text-align:center;margin:0;font-size:16px}
+.row{display:flex;gap:8px;align-items:stretch}
+.team{flex:1;border-radius:18px;padding:10px;text-align:center;font:22px Bungee,Impact,sans-serif;box-shadow:inset 0 -6px 0 #0004,0 6px 18px #0006;text-shadow:0 2px 0 #0006}
+.team small{display:block;font:800 13px Nunito,sans-serif}
+#time{font:30px Bungee,Impact,sans-serif;width:78px;display:grid;place-content:center;border-radius:50%;border:4px solid var(--gold);background:var(--bg);aspect-ratio:1}
+#arena{position:relative;height:230px;border-radius:22px;overflow:hidden;border:3px solid #fff3;background:radial-gradient(circle at 50% 38%,#ffe27a 0 26px,#ffe27a44 27px 42px,#0000 43px),linear-gradient(#ff8a5c,#ffb86b 55%,#c4612f 56%,#8f3f22);box-shadow:0 10px 30px #0008}
+#arena.fever{border-color:var(--gold);box-shadow:0 0 34px var(--gold)}
+#mud{position:absolute;left:38%;right:38%;bottom:12px;height:34px;border-radius:50%;background:#4a2414;box-shadow:inset 0 6px 0 #0005}
+.line{position:absolute;bottom:0;height:45%;width:6px;margin-left:-3px}
+#rope{position:absolute;top:150px;left:-50%;width:200%;height:14px;border-radius:7px;background:repeating-linear-gradient(60deg,var(--rope) 0 9px,#a86d33 9px 14px);box-shadow:0 5px 8px #0006;transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
+.pull{position:absolute;top:-38px;width:40px;margin-left:-20px;font-size:40px;text-align:center;animation:heave .5s infinite alternate}
+#knot{position:absolute;left:50%;top:-11px;width:36px;height:36px;margin-left:-18px;border-radius:50%;background:var(--gold);border:4px solid var(--fg);box-sizing:border-box;box-shadow:0 0 16px var(--gold)}
+#win{position:absolute;inset:0;display:grid;place-content:center;text-align:center;font:36px Bungee,Impact,sans-serif;background:#140c2ee6}
+#meter{height:18px;border-radius:9px;background:var(--blue);overflow:hidden;border:2px solid #fff6}
+#fill{height:100%;width:50%;background:var(--red);transition:width .3s}
+#mvp,#feed{background:var(--panel);border:1px solid #fff2;border-radius:16px;padding:10px}
+#mvp{text-align:center;color:var(--gold);font-weight:800}
+#feed{height:128px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:2px}
+#pop{position:fixed;top:30%;left:0;right:0;text-align:center;pointer-events:none;font:34px Bungee,Impact,sans-serif;text-shadow:0 4px 0 #000a;opacity:0}
+button,input{font:800 15px Nunito,sans-serif;border:0;border-radius:14px;padding:12px;color:var(--fg);background:var(--panel)}
+button{flex:1;cursor:pointer}
+#gr,#gb{font-size:17px;color:var(--bg);box-shadow:inset 0 -5px 0 #0004}
+#gr{background:var(--red)}#gb{background:var(--blue)}
+button:active{transform:scale(.96)}
+input{flex:1;min-width:0}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold)}
+.tap{font:22px Bungee,Impact,sans-serif;padding:24px 8px;touch-action:manipulation;user-select:none;-webkit-user-select:none;box-shadow:inset 0 -6px 0 #0004}
+.shake{animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+@keyframes heave{to{transform:rotate(9deg) translateY(4px)}}
+.confetti{position:fixed;top:-12px;width:8px;height:14px;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.shake,.pull{animation:none}}
+</style>
+<main>
+  <h1>CHAT TUG OF WAR</h1>
+  <p class="hint">Type <b style="color:var(--red)">RED</b> or <b style="color:var(--blue)">BLUE</b> to pull!</p>
+  <div class="row">
+    <div class="team" style="background:var(--red)">RED<small id="rw">0 wins</small></div>
+    <div id="time">120</div>
+    <div class="team" style="background:var(--blue)">BLUE<small id="bw">0 wins</small></div>
+  </div>
+  <div id="arena">
+    <div id="mud"></div>
+    <div class="line" style="left:20%;background:var(--red)"></div><div class="line" style="left:80%;background:var(--blue)"></div>
+    <div id="rope">
+      <span class="pull" style="left:36%">🦘</span><span class="pull" style="left:42%">🦘</span>
+      <span id="knot"></span>
+      <span class="pull" style="left:58%">🐨</span><span class="pull" style="left:64%">🐨</span>
+    </div>
+    <div id="win" hidden></div>
+  </div>
+  <div id="meter"><div id="fill"></div></div>
+  <div class="row"><button id="tr" class="tap" style="background:var(--red)">RED PULL</button><button id="tb" class="tap" style="background:var(--blue)">BLUE PULL</button></div>
+  <div id="mvp">🏆 Top pullers appear here</div>
+  <div id="feed" aria-live="polite"></div>
+  <div class="row"><button id="fake">Fake chat: off</button><button id="snd">Sound: off</button><button id="again">New round</button></div>
+  <div class="row"><button id="gr" style="color:var(--red)">🎁 Red gift</button><button id="gb" style="color:var(--blue)">🎁 Blue gift</button></div>
+  <form class="row" id="form"><input id="msg" placeholder="Test a comment: red or blue" aria-label="Test comment" autocomplete="off"></form>
+</main>
+<div style="max-width:420px;margin:0 auto;padding:0 16px 24px;display:flex;flex-direction:column;gap:8px">
+  <input id="user" placeholder="TikTok username (no @)" aria-label="TikTok username" autocapitalize="none" autocorrect="off">
+  <input id="key" type="password" placeholder="tik.tools key" aria-label="tik.tools key">
+  <button id="go">Connect to my LIVE</button>
+  <p class="hint" id="status">Not connected</p>
+</div>
+<div id="pop" aria-hidden="true"></div>
+<script>
+const $=id=>document.getElementById(id);
+let pos=0,time=120,over=false,fake=false,wins={red:0,blue:0},last={},score={},timer,audio=null;
+function beep(f,len=.08){if(!audio)return;const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=f;g.gain.value=.05;o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+len)}
+function confetti(){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;for(let i=0;i<70;i++){const c=document.createElement('i');c.className='confetti';c.style.left=Math.random()*100+'vw';c.style.background=['var(--red)','var(--blue)','var(--rope)','var(--fg)'][i%4];document.body.append(c);c.animate([{transform:'translateY(0)'},{transform:`translateY(105vh) rotate(${Math.random()*900}deg)`}],{duration:1500+Math.random()*2000}).onfinish=()=>c.remove()}}
+function board(){const t=Object.entries(score).sort((a,b)=>b[1]-a[1]).slice(0,3);$('mvp').textContent=t.length?'🏆 '+t.map(([n,v],i)=>`${i+1}. ${n} ${v}`).join('  ·  '):'🏆 Top pullers appear here'}
+function say(t){const d=document.createElement('div');d.textContent=t;$('feed').append(d);while($('feed').children.length>6)$('feed').firstChild.remove()}
+function draw(){$('rope').style.transform=`translateX(${pos*.3/2}%)`;$('time').textContent=time;$('fill').style.width=(50-pos/2)+'%';$('arena').classList.toggle('fever',!over&&time<=10)}
+function pull(team,power){
+  if(over)return;
+  if(time<=10)power*=2;
+  pos=Math.max(-100,Math.min(100,pos+(team==='red'?-power:power)));
+  beep(team==='red'?330:440);
+  draw();
+  if(Math.abs(pos)>=100)end();
+}
+function end(){
+  over=true;
+  const w=pos<=-30?'red':pos>=30?'blue':null;
+  if(w)wins[w]++;
+  $('rw').textContent=wins.red+' wins';$('bw').textContent=wins.blue+' wins';
+  $('win').textContent=w?w.toUpperCase()+' WINS!':'DRAW!';
+  $('win').style.color=w?`var(--${w})`:'var(--fg)';
+  $('win').hidden=false;
+  if(w){confetti();beep(660,.4)}
+  timer=setTimeout(reset,6000);
+}
+function reset(){clearTimeout(timer);pos=0;time=120;over=false;last={};score={};board();$('win').hidden=true;draw()}
+/* a live chat connector would call onChat(username, comment) */
+function onChat(user,text){
+  say(user+': '+text);
+  const m=String(text).toLowerCase().match(/\b(red|blue)\b/);
+  const now=Date.now();
+  if(!m||now-(last[user]||0)<1000)return;
+  last[user]=now;
+  score[user]=(score[user]||0)+(time<=10?2:1);board();
+  pull(m[1],1);
+}
+function gift(team,power=20){if(over)return;say('🎁 Big '+team+' gift!');const a=$('arena');a.classList.remove('shake');void a.offsetWidth;a.classList.add('shake');beep(880,.25);pull(team,power);const p=$('pop');p.textContent='🎁 '+team.toUpperCase()+' GIFT!';p.style.color=`var(--${team})`;p.animate([{opacity:0,transform:'scale(.4)'},{opacity:1,transform:'scale(1.15)',offset:.2},{opacity:1,transform:'scale(1)',offset:.8},{opacity:0}],900)}
+setInterval(()=>{if(!over){if(--time===10)say('🔥 FEVER MODE: double pull!');if(time<=0){time=0;draw();end();return}}draw()},1000);
+setInterval(()=>{if(fake&&!over){const n=['mia','jay','zoe','liam','ava','kai','noah','ruby'];onChat(n[Math.random()*n.length|0],Math.random()<.5?'red':'blue')}},450);
+$('fake').onclick=()=>{fake=!fake;$('fake').textContent='Fake chat: '+(fake?'on':'off')};
+$('again').onclick=reset;
+$('tr').onclick=()=>pull('red',3);
+$('tb').onclick=()=>pull('blue',3);
+$('snd').onclick=()=>{if(audio){audio.close();audio=null}else audio=new AudioContext();$('snd').textContent='Sound: '+(audio?'on':'off')};
+$('gr').onclick=()=>gift('red');
+$('gb').onclick=()=>gift('blue');
+$('form').onsubmit=e=>{e.preventDefault();const v=$('msg').value.trim();if(v)onChat('you',v);$('msg').value=''};
+
+/* tik.tools live feed. Username and key stay in this browser. A gift goes to the sender's last team, else the losing side. */
+const side={};let ws,retry;
+const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k)||'';localStorage.setItem(k,v)}catch{return''}};
+$('user').value=store('user');$('key').value=store('key');
+function connect(){
+  const user=$('user').value.trim().replace(/^@/,''),key=$('key').value.trim();
+  if(!user||!key){$('status').textContent='Enter your username and key';return}
+  store('user',user);store('key',key);
+  clearTimeout(retry);if(ws){ws.onclose=null;ws.close()}
+  $('status').textContent='Connecting…';
+  ws=new WebSocket('wss://api.tik.tools?uniqueId='+encodeURIComponent(user)+'&apiKey='+encodeURIComponent(key));
+  ws.onopen=()=>{fake=false;$('fake').textContent='Fake chat: off';$('status').textContent='🟢 Connected';reset()};
+  ws.onclose=e=>{$('status').textContent='🔴 Disconnected ('+e.code+' '+e.reason+'). Are you LIVE? Retrying…';retry=setTimeout(connect,10000)};
+  ws.onmessage=ev=>{
+    let m;try{m=JSON.parse(ev.data)}catch{return}
+    const d=m.data||{},u=(d.user&&d.user.uniqueId)||'viewer';
+    if(m.event==='chat'){
+      const t=String(d.comment).toLowerCase().match(/\b(red|blue)\b/);
+      if(t)side[u]=t[1];
+      onChat(u,d.comment||'');
+    }else if(m.event==='gift'){
+      if(d.giftType===1&&!d.repeatEnd)return;
+      const coins=(d.diamondCount||1)*(d.repeatCount||1);
+      gift(side[u]||(pos<0?'blue':'red'),Math.min(60,20+coins/10));
+    }
+  };
+}
+$('go').onclick=connect;
+</script>
